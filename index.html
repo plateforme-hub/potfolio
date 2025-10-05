@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student App</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Poppins", sans-serif; }
+    body { margin: 0; background: #f9fafb; color: #111; }
+    header { background: #2563eb; color: white; padding: 1rem; text-align: center; font-size: 1.5rem; }
+    main { padding: 1rem; }
+    .page { display: none; }
+    .active { display: block; }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 1rem;
+      margin: 0.5rem 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card span {
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .deleteBtn {
+      background: #ef4444;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+
+    .deleteBtn:hover { background: #dc2626; }
+
+    .btn {
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      font-weight: 600;
+      margin: 0.3rem;
+    }
+
+    .btn:hover { background: #1e40af; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .title { font-weight: 600; font-size: 1.1rem; }
+
+    #imageGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 15px;
+      margin-top: 1rem;
+    }
+
+    .imageCard {
+      position: relative;
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.2s;
+    }
+
+    .imageCard:hover { transform: scale(1.02); }
+
+    .imageCard img {
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+      cursor: zoom-in;
+    }
+
+    .imageControls {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      padding: 0.3rem;
+      background: #f3f4f6;
+    }
+
+    .replaceBtn, .delImgBtn {
+      flex: 1;
+      border: none;
+      padding: 0.3rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      border-radius: 4px;
+      margin: 0 2px;
+      font-weight: 600;
+    }
+
+    .replaceBtn {
+      background: #3b82f6;
+      color: white;
+    }
+
+    .replaceBtn:hover { background: #1d4ed8; }
+
+    .delImgBtn {
+      background: #ef4444;
+      color: white;
+    }
+
+    .delImgBtn:hover { background: #dc2626; }
+
+    #zoomModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      justify-content: center;
+      align-items: center;
+    }
+
+    #zoomModal img {
+      max-width: 90%;
+      max-height: 90%;
+      border-radius: 10px;
+      box-shadow: 0 0 20px black;
+    }
+
+    #zoomModal.active { display: flex; }
+
+    .dangerBtn {
+      background: #ef4444;
+    }
+    .dangerBtn:hover {
+      background: #dc2626;
+    }
+  </style>
+</head>
+<body>
+  <header>📚 Portfolio.tn - 93 218 896 </header>
+  <main>
+    <!-- HOME PAGE -->
+    <section id="home" class="page active">
+      <div class="topbar">
+        <div class="title">Your Classes</div>
+        <div>
+          <button class="btn" id="addClassBtn">+ Add Class</button>
+          <button class="btn dangerBtn" id="resetBtn">🧨 Reset App</button>
+        </div>
+      </div>
+      <div id="classList"></div>
+    </section>
+
+    <!-- SECTION PAGE -->
+    <section id="sectionPage" class="page">
+      <div class="topbar">
+        <button class="btn" id="backBtn">← Back</button>
+        <div class="title" id="pageTitle"></div>
+      </div>
+      <div id="sectionList"></div>
+      <button class="btn" id="addSectionBtn">+ Add Section</button>
+      <button class="btn" id="magicBtn">🖼 Open Files</button>
+    </section>
+
+    <!-- IMAGE PAGE -->
+    <section id="boardPage" class="page">
+      <div class="topbar">
+        <button class="btn" id="backFromBoard">← Back</button>
+        <div class="title">📁 Uploaded Files</div>
+      </div>
+
+      <div style="margin-top:1rem;">
+        <input type="file" id="imageUpload" accept="image/*" multiple>
+        <div id="imageGrid"></div>
+      </div>
+    </section>
+
+    <!-- Zoom Modal -->
+    <div id="zoomModal"><img id="zoomImg" src=""></div>
+  </main>
+
+  <script>
+    let data = JSON.parse(localStorage.getItem("studentAppData")) || {};
+    let currentPath = [];
+
+    const home = document.getElementById("home");
+    const sectionPage = document.getElementById("sectionPage");
+    const boardPage = document.getElementById("boardPage");
+    const classList = document.getElementById("classList");
+    const sectionList = document.getElementById("sectionList");
+    const pageTitle = document.getElementById("pageTitle");
+    const imageUpload = document.getElementById("imageUpload");
+    const imageGrid = document.getElementById("imageGrid");
+    const zoomModal = document.getElementById("zoomModal");
+    const zoomImg = document.getElementById("zoomImg");
+
+    function show(page) {
+      [home, sectionPage, boardPage].forEach(p => p.classList.remove("active"));
+      page.classList.add("active");
+    }
+
+    function saveAll() {
+      localStorage.setItem("studentAppData", JSON.stringify(data));
+    }
+
+    // --- HOME PAGE ---
+    document.getElementById("addClassBtn").onclick = () => {
+      const name = prompt("Enter class name:");
+      if (!name) return;
+      data[name] = data[name] || {};
+      saveAll();
+      renderHome();
+    };
+
+    document.getElementById("resetBtn").onclick = () => {
+      if (confirm("⚠️ This will delete all data. Are you sure?")) {
+        localStorage.clear();
+        data = {};
+        renderHome();
+        alert("App reset successfully.");
+      }
+    };
+
+    function renderHome() {
+      classList.innerHTML = "";
+      Object.keys(data).forEach(cls => {
+        const div = document.createElement("div");
+        div.className = "card";
+
+        const span = document.createElement("span");
+        span.textContent = cls;
+        span.onclick = () => openSection([cls]);
+
+        const del = document.createElement("button");
+        del.className = "deleteBtn";
+        del.textContent = "–";
+        del.onclick = (e) => {
+          e.stopPropagation();
+          if (confirm(`Delete class "${cls}"?`)) {
+            delete data[cls];
+            saveAll();
+            renderHome();
+          }
+        };
+
+        div.appendChild(span);
+        div.appendChild(del);
+        classList.appendChild(div);
+      });
+    }
+
+    // --- SECTION PAGE ---
+    function openSection(path) {
+      currentPath = path;
+      const sectionObj = getSection(path);
+      pageTitle.textContent = path.join(" > ");
+      sectionList.innerHTML = "";
+
+      Object.keys(sectionObj).forEach(name => {
+        const div = document.createElement("div");
+        div.className = "card";
+
+        const span = document.createElement("span");
+        span.textContent = name;
+        span.onclick = () => openSection([...path, name]);
+
+        const del = document.createElement("button");
+        del.className = "deleteBtn";
+        del.textContent = "–";
+        del.onclick = (e) => {
+          e.stopPropagation();
+          if (confirm(`Delete section "${name}"?`)) {
+            delete sectionObj[name];
+            saveAll();
+            openSection(path);
+          }
+        };
+
+        div.appendChild(span);
+        div.appendChild(del);
+        sectionList.appendChild(div);
+      });
+
+      show(sectionPage);
+      saveAll();
+    }
+
+    function getSection(path) {
+      let current = data;
+      for (const p of path) current = current[p];
+      return current;
+    }
+
+    document.getElementById("addSectionBtn").onclick = () => {
+      const name = prompt("Enter section name:");
+      if (!name) return;
+      const current = getSection(currentPath);
+      current[name] = {};
+      saveAll();
+      openSection(currentPath);
+    };
+
+    document.getElementById("magicBtn").onclick = () => {
+      show(boardPage);
+      loadImages();
+    };
+
+    document.getElementById("backBtn").onclick = () => {
+      if (currentPath.length === 1) show(home);
+      else openSection(currentPath.slice(0, -1));
+    };
+
+    // --- IMAGE UPLOAD + DISPLAY + ZOOM ---
+    imageUpload.onchange = (e) => {
+      const files = Array.from(e.target.files);
+      const key = currentPath.join(">");
+      data[key] = data[key] || {};
+      data[key].images = data[key].images || [];
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          data[key].images.push(event.target.result);
+          saveAll();
+          loadImages();
+        };
+        reader.readAsDataURL(file);
+      });
+    };
+
+    function loadImages() {
+      const key = currentPath.join(">");
+      imageGrid.innerHTML = "";
+      const imgs = (data[key] && data[key].images) || [];
+
+      imgs.forEach((url, index) => {
+        const card = document.createElement("div");
+        card.className = "imageCard";
+
+        const img = document.createElement("img");
+        img.src = url;
+        img.onclick = () => {
+          zoomImg.src = url;
+          zoomModal.classList.add("active");
+        };
+
+        const controls = document.createElement("div");
+        controls.className = "imageControls";
+
+        const del = document.createElement("button");
+        del.className = "delImgBtn";
+        del.textContent = "– Delete";
+        del.onclick = (e) => {
+          e.stopPropagation();
+          if (confirm("Delete this image?")) {
+            imgs.splice(index, 1);
+            saveAll();
+            loadImages();
+          }
+        };
+
+        const replace = document.createElement("button");
+        replace.className = "replaceBtn";
+        replace.textContent = "↻ Replace";
+        replace.onclick = (e) => {
+          e.stopPropagation();
+          const input = document.createElement("input");
+          input.type = "file";
+          input.accept = "image/*";
+          input.onchange = (ev) => {
+            const file = ev.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              imgs[index] = event.target.result;
+              saveAll();
+              loadImages();
+            };
+            reader.readAsDataURL(file);
+          };
+          input.click();
+        };
+
+        controls.appendChild(replace);
+        controls.appendChild(del);
+        card.appendChild(img);
+        card.appendChild(controls);
+        imageGrid.appendChild(card);
+      });
+    }
+
+    document.getElementById("backFromBoard").onclick = () => {
+      openSection(currentPath);
+    };
+
+    zoomModal.onclick = () => zoomModal.classList.remove("active");
+
+    // INIT
+    renderHome();
+  </script>
+</body>
+</html>
